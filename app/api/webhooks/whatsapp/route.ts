@@ -29,6 +29,9 @@ export async function GET(request: Request) {
   return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
+// Só estes tipos recebem o aviso "mande texto". Reação, figurinha, localização etc. são ignoradas.
+const MEDIA_TYPES = new Set(['image', 'audio', 'video', 'document']);
+
 type Outcome = 'sent' | 'skipped' | 'failed';
 
 async function processOwnerMessage(request: Request, message: IncomingMessage, owner: string): Promise<Outcome> {
@@ -128,6 +131,8 @@ export async function POST(request: Request) {
       ignored += 1;
       continue;
     }
+    // Tipos que não são texto nem mídia: sem resposta, sem limite, sem claim, sem log.
+    if (message.text === null && !MEDIA_TYPES.has(message.type)) continue;
     // (7)–(10) Cada mensagem é tratada de forma independente.
     const outcome = await processOwnerMessage(request, message, owner);
     if (outcome === 'failed') failed = true;

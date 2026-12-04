@@ -189,6 +189,31 @@ describe('POST /api/webhooks/whatsapp', () => {
     expect(mockSend.mock.calls[0][0]).toBe(OWNER);
   });
 
+  it.each(['reaction', 'sticker', 'location', 'interactive', 'contacts', 'button', 'unsupported'])(
+    'tipo %s da dona é ignorado em silêncio: 200, zero envios, zero claim, zero uso do limite, sem logar conteúdo',
+    async (type) => {
+      const res = await POST(postJson(payload([
+        { id: 'wamid.r1', from: OWNER, type, [type]: { emoji: '👍', secret: 'conteudo-privado' } },
+      ])));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ received: true });
+      expectNothingProcessed();
+      expect(mockRelease).not.toHaveBeenCalled();
+      const logged = loggedText();
+      expect(logged).not.toContain('conteudo-privado');
+      expect(logged).not.toContain('wamid.r1');
+    },
+  );
+
+  it.each(['image', 'audio', 'video', 'document'])('mídia %s da dona envia 1 aviso', async (type) => {
+    const res = await POST(postJson(payload([{ id: 'wamid.m', from: OWNER, type, [type]: { id: 'm1' } }])));
+    expect(res.status).toBe(200);
+    expect(mockClaim).toHaveBeenCalledWith('wamid.m');
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockSend.mock.calls[0][0]).toBe(OWNER);
+    expect(mockSend.mock.calls[0][1]).toMatch(/^Não consigo/);
+  });
+
   it('payload de statuses: 200 sem envios', async () => {
     const body = {
       object: 'whatsapp_business_account',
