@@ -23,11 +23,11 @@ Este guia pode ser feito só pelo iPad ou pelo celular. Vá com calma, um passo 
 - O aplicativo precisa estar na **versão 2.24.17 ou mais nova**. Para conferir: abra a loja de aplicativos (App Store), procure "WhatsApp Business" e veja se há botão "Atualizar". Se houver, toque nele.
 - Tenha em mãos o seu WhatsApp pessoal (o número que vai mandar as mensagens ao bot).
 
-## Passo 1: rodar o segundo script no Supabase (uma vez só)
+## Passo 1: rodar um pequeno código no Supabase (uma vez só)
 
 Isto cria a "lista de mensagens já respondidas", para o bot nunca responder duas vezes.
 
-1. Abra https://app.supabase.com e entre no projeto da loja.
+1. Entre no Supabase e abra o projeto da loja.
 2. No menu, toque em **SQL Editor** e depois em **New Query**.
 3. Cole exatamente o texto abaixo (ele vem do arquivo `supabase/migrations/20261204_whatsapp_message_claims.sql`):
 
@@ -70,20 +70,22 @@ Você vai precisar de 5 valores. Copie cada um e cole direto na Vercel (passo 5)
 
 | Nome na Vercel | O que é | Onde achar |
 |---|---|---|
-| `WHATSAPP_APP_SECRET` | Segredo do app | No painel do app, procure **Configurações do app** → **Básico** → campo **Chave secreta do app** (toque em "Mostrar"; a Meta pode pedir sua senha). |
+| `WHATSAPP_APP_SECRET` | Segredo do app | No painel do app, procure **Configurações do app** → **Básico** → campo **Chave secreta do app** (toque em "Mostrar"; a Meta pode pedir sua senha) (o nome pode ter mudado; confira na documentação da Meta). |
 | `WHATSAPP_PHONE_NUMBER_ID` | ID do número da loja (um número comprido, **não** é o telefone) | No painel do app, na parte do WhatsApp, procure a área de configuração da API ("API Setup" / "Configuração da API"); o ID do número aparece perto do telefone da loja. |
 | `WHATSAPP_ACCESS_TOKEN` | Token de acesso permanente | Veja o passo 4.1 abaixo. |
 | `WHATSAPP_VERIFY_TOKEN` | Uma palavra secreta que **você inventa** | Invente uma frase longa e difícil (ex.: três palavras sem sentido e alguns números). Guarde para usar igual no passo 6. |
-| `WHATSAPP_OWNER_NUMBER` | Seu WhatsApp pessoal | Só números, com 55 na frente, sem espaço, sem `+`, sem parênteses. Exemplo: `5547999999999`. |
+| `WHATSAPP_OWNER_NUMBER` | Seu WhatsApp pessoal | O seu WhatsApp **PESSOAL** (aquele de onde você encaminha as mensagens para a loja), não o da loja. Escreva 55 + DDD + número, só dígitos, sem espaço, sem `+`, sem parênteses. Exemplo: `5547999999999`. Com ou sem o 9 extra normalmente funciona (o bot aceita os dois). |
 
 ### Passo 4.1: token de acesso permanente
+
+Os passos abaixo são um caminho geral (o nome pode ter mudado; confira na documentação da Meta).
 
 O token que aparece de teste costuma acabar em poucas horas. Você precisa de um permanente:
 
 1. Abra o **Gerenciador de Negócios** da Meta (business.facebook.com) e procure **Configurações do negócio**.
 2. Procure **Usuários** → **Usuários do sistema** e crie um usuário do sistema (papel de administrador).
 3. Dê a ele acesso ao seu app, com controle total.
-4. Procure a opção **Gerar token**, escolha o seu app e marque as permissões do WhatsApp (procure por `whatsapp_business_messaging` e `whatsapp_business_management`). Escolha a validade **nunca expira**, se existir.
+4. Procure a opção **Gerar token**, escolha o seu app e marque as permissões do WhatsApp (procure por `whatsapp_business_messaging` e `whatsapp_business_management` (o nome pode ter mudado; confira na documentação da Meta)). Escolha a validade **nunca expira**, se existir (o nome pode ter mudado; confira na documentação da Meta).
 5. Copie o token na hora (ele pode não aparecer de novo). Se perder, é só gerar outro.
 
 ## Passo 5: colar os valores na Vercel
@@ -104,14 +106,14 @@ Para conferir: no painel da loja, abra **Configurações → Saúde dos serviço
 
 O webhook é o endereço para onde a Meta avisa a loja que chegou mensagem.
 
-1. No painel do app, na parte do WhatsApp, procure **Configuração** → **Webhook** (ou "Webhooks").
+1. No painel do app, na parte do WhatsApp, procure a área de **Webhook** (ou "Webhooks") (o nome pode ter mudado; confira na documentação da Meta).
 2. Em **URL de retorno** (Callback URL), escreva o endereço do seu site seguido do caminho abaixo:
 
    `https://<domínio-do-site>/api/webhooks/whatsapp`
 
-   Troque `<domínio-do-site>` pelo endereço do seu site, sem barra no final, por exemplo `helloustudio.com.br`.
+   Troque `<domínio-do-site>` pelo endereço do seu site, sem barra no final, por exemplo `helloustudio.com.br` (exemplo — troque pelo endereço do seu site).
 3. Em **Token de verificação**, escreva a mesma frase que você inventou em `WHATSAPP_VERIFY_TOKEN` (igualzinha).
-4. Toque em **Verificar e salvar**. Se der certo, a Meta aceita. Se der erro, veja a tabela de problemas no fim.
+4. Toque em **Verificar e salvar** (o nome do botão pode ter mudado; confira na documentação da Meta). Se der certo, a Meta aceita. Se der erro, veja a tabela de problemas no fim.
 5. Na lista de campos do webhook, procure o campo **messages** e **assine** (marque/ative).
 
 ## Passo 7: testar
@@ -132,7 +134,7 @@ O webhook é o endereço para onde a Meta avisa a loja que chegou mensagem.
 | O que aconteceu | O que fazer |
 |---|---|
 | A Meta não aceita o webhook ("não foi possível verificar") | Confira se a URL está certa (`https://` + domínio + `/api/webhooks/whatsapp`) e se o token de verificação é idêntico ao `WHATSAPP_VERIFY_TOKEN` da Vercel. Confira se fez o **Redeploy** depois de salvar as variáveis. |
-| O bot não responde | Veja se o cartão "Bot do WhatsApp" está verde em Saúde dos serviços. Veja se o campo `messages` está assinado. Veja se seu número em `WHATSAPP_OWNER_NUMBER` está só com dígitos e começa com 55. |
+| O bot não responde | Veja se o cartão "Bot do WhatsApp" está verde em Saúde dos serviços. Veja se o campo `messages` está assinado. Veja se `WHATSAPP_OWNER_NUMBER` é o seu WhatsApp **pessoal** (o de onde você encaminha), escrito como 55 + DDD + número, só dígitos. Com ou sem o 9 extra normalmente funciona (o bot aceita os dois). |
 | Parou de responder depois de um tempo | O token de acesso pode ter expirado. Gere um novo (passo 4.1), troque na Vercel e faça Redeploy. |
 | O cartão fica amarelo | Ele lista os nomes que faltam. Adicione-os na Vercel e faça Redeploy. |
 | Mandei foto ou áudio | O bot pede que você mande o texto, por exemplo `42g 3h20`. |
