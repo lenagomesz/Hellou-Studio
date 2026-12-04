@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { requirePermission } from '@/lib/api';
 
 export const runtime = 'nodejs';
 
@@ -11,6 +12,11 @@ const MODELS_TO_TRY = [
 ];
 
 export async function GET() {
+  // Cada chamada gasta cota do Gemini (compartilhada com SEO, blog e fotos):
+  // somente administradores autorizados podem executar este diagnóstico.
+  const auth = await requirePermission('settings.manage');
+  if (auth.response) return auth.response;
+
   const apiKey = process.env.GOOGLE_GENAI_API_KEY;
 
   if (!apiKey) {
