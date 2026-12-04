@@ -19,8 +19,11 @@ const HOURS_RE = new RegExp(
 const MINUTES_RE = /(?<![\d.,])(\d+)\s*(?:minutos?|min)(?![\p{L}\d])/iu;
 const QUANTITY_RES = [
   /(?<![\d.,])(\d+)\s*(?:unidades?|unid|un|pe[çc]as?|pçs?)(?![\p{L}\d])/iu,
-  /(?<![\d.,])(\d+)\s*x(?![\p{L}\d])/iu,
 ];
+const TIMES_RE = /(?<![\d.,])(\d+)\s*x(?![\p{L}\d])/giu;
+const INSTALLMENT_BEFORE_RE =
+  /(?:\b(?:em|até|ate|de)\s*|R\$\s*[\d.,]+\s*(?:\p{L}+\s*)?)$/iu;
+const INSTALLMENT_AFTER_RE = /^\s*(?:sem\s+juros|de\s+R\$)/i;
 
 function toNumber(raw: string): number {
   return Number(raw.replace(",", "."));
@@ -33,8 +36,14 @@ export function parseQuoteMessage(text: string): ParsedQuoteMessage {
   let weightGrams: number | null = null;
   const weight = WEIGHT_RE.exec(clean);
   if (weight) {
-    const value = toNumber(weight[1]);
-    weightGrams = weight[2].toLowerCase() === "kg" ? value * 1000 : value;
+    const unit = weight[2].toLowerCase();
+    // "1.200g": dot + exactly three digits before a gram unit is thousands
+    const raw =
+      unit !== "kg" && /^\d{1,3}\.\d{3}$/.test(weight[1])
+        ? weight[1].replace(".", "")
+        : weight[1];
+    const value = toNumber(raw);
+    weightGrams = unit === "kg" ? value * 1000 : value;
   }
 
   let hours: number | null = null;
@@ -56,13 +65,23 @@ export function parseQuoteMessage(text: string): ParsedQuoteMessage {
   }
 
   let quantity = 1;
+  let qty: string | null = null;
   for (const re of QUANTITY_RES) {
-    const q = re.exec(clean);
-    if (q) {
-      quantity = Math.min(1000, Math.max(1, Number(q[1])));
+    qty = re.exec(clean)?.[1] ?? null;
+    if (qty) break;
+  }
+  if (!qty) {
+    // "Nx" is a quantity unless it reads as an installment ("em 3x")
+    for (const x of clean.matchAll(TIMES_RE)) {
+      const before = clean.slice(0, x.index);
+      const after = clean.slice(x.index + x[0].length);
+      if (INSTALLMENT_BEFORE_RE.test(before) || INSTALLMENT_AFTER_RE.test(after))
+        continue;
+      qty = x[1];
       break;
     }
   }
+  if (qty) quantity = Math.min(1000, Math.max(1, Number(qty)));
 
   return { weightGrams, hours, minutes, quantity, links };
 }

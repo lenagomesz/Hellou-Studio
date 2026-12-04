@@ -9,6 +9,12 @@ describe("parseQuoteMessage", () => {
     ["1,2kg", 1200, null, null],
     ["45min", null, 0, 45],
     ["2 horas e 30 minutos", null, 2, 30],
+    ["3H20", null, 3, 20],
+    ["42g\n3h\t20min", 42, 3, 20],
+    ["1.200g", 1200, null, null],
+    ["1.500 g", 1500, null, null],
+    ["1.5g", 1.5, null, null],
+    ["1.5kg", 1500, null, null],
   ])("reads weight and time from %j", (text, weight, hours, minutes) => {
     const r = parseQuoteMessage(text);
     expect(r.weightGrams).toBe(weight);
@@ -37,6 +43,12 @@ describe("parseQuoteMessage", () => {
     ["sem indicação", 1],
     ["0 unidades", 1],
     ["5000 unidades", 1000],
+    ["10 PEÇAS", 10],
+    ["R$ 45,00 em 3x", 1],
+    ["até 3x sem juros", 1],
+    ["3x de R$ 15", 1],
+    ["quero 5x", 5],
+    ["42g 3h20 quero 3 unidades, pago em 3x", 3],
   ])("reads quantity from %j", (text, quantity) => {
     expect(parseQuoteMessage(text).quantity).toBe(quantity);
   });
