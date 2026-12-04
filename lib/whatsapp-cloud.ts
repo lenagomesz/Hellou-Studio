@@ -38,6 +38,23 @@ export function normalizeNumber(value: string): string {
   return value.replace(/\D/g, "");
 }
 
+/**
+ * Compara o número da dona com o remetente. Iguais após normalizar, ou (só Brasil, DDI 55)
+ * um com 13 dígitos e o outro com 12, quando tirar o 9 logo após o DDD do de 13 os iguala
+ * (o wa_id da Meta às vezes omite esse 9). Número vazio nunca casa.
+ */
+export function isSameOwnerNumber(a: string, b: string): boolean {
+  const x = normalizeNumber(a);
+  const y = normalizeNumber(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  if (!x.startsWith("55") || !y.startsWith("55")) return false;
+  const [long, short] = x.length > y.length ? [x, y] : [y, x];
+  if (long.length !== 13 || short.length !== 12) return false;
+  if (long[4] !== "9") return false;
+  return long.slice(0, 4) + long.slice(5) === short;
+}
+
 export type IncomingMessage = {
   id: string;
   from: string;

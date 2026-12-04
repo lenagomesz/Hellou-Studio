@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   extractMessages,
+  isSameOwnerNumber,
   normalizeNumber,
   sendWhatsAppText,
   verifyHandshake,
@@ -67,6 +68,37 @@ describe('verifyHandshake', () => {
 describe('normalizeNumber', () => {
   it('keeps only digits', () => {
     expect(normalizeNumber('+55 (47) 99999-9999')).toBe('5547999999999');
+  });
+});
+
+describe('isSameOwnerNumber', () => {
+  it('matches equal numbers after normalization', () => {
+    expect(isSameOwnerNumber('+55 (47) 99999-9999', '5547999999999')).toBe(true);
+  });
+  it('matches a BR mobile with and without the extra 9 after the DDD, both directions', () => {
+    expect(isSameOwnerNumber('5547999999999', '554799999999')).toBe(true);
+    expect(isSameOwnerNumber('554799999999', '5547999999999')).toBe(true);
+    expect(isSameOwnerNumber('5547987654321', '554787654321')).toBe(true);
+  });
+  it('does not match when the removed digit is not a 9', () => {
+    expect(isSameOwnerNumber('5547887654321', '554787654321')).toBe(false);
+  });
+  it('does not match different numbers or different DDDs', () => {
+    expect(isSameOwnerNumber('5547999999999', '5547999999998')).toBe(false);
+    expect(isSameOwnerNumber('5547999999999', '554899999999')).toBe(false);
+    expect(isSameOwnerNumber('5547999999999', '5511988887777')).toBe(false);
+  });
+  it('only applies the 9 rule to numbers starting with 55', () => {
+    expect(isSameOwnerNumber('1247999999999', '124799999999')).toBe(false);
+  });
+  it('does not apply the 9 rule for other length pairs', () => {
+    expect(isSameOwnerNumber('55479999999999', '5547999999999')).toBe(false);
+  });
+  it('an empty owner matches nothing', () => {
+    expect(isSameOwnerNumber('', '')).toBe(false);
+    expect(isSameOwnerNumber('', 'abc')).toBe(false);
+    expect(isSameOwnerNumber('+ ( ) -', '')).toBe(false);
+    expect(isSameOwnerNumber('5547999999999', '')).toBe(false);
   });
 });
 

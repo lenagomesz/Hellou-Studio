@@ -240,7 +240,7 @@ describe('POST /api/webhooks/whatsapp', () => {
     vi.stubEnv('NODE_ENV', 'development');
     const body = JSON.stringify(payload([textMsg('wamid.1', OWNER, '42g 3h20')]));
     const res = await POST(post(body, sign(body, '')));
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBe(503);
     expectNothingProcessed();
   });
 
@@ -309,11 +309,59 @@ describe('POST /api/webhooks/whatsapp', () => {
     expect(mockSend).toHaveBeenCalledTimes(6);
   });
 
-  it('processa no máximo 5 mensagens por payload', async () => {
-    const msgs = Array.from({ length: 8 }, (_, i) => ({ id: `wamid.${i}`, from: OWNER, type: 'image', image: { id: 'i' } }));
+  it('6 mensagens de estranhos seguidas de uma da dona ainda respondem a dona', async () => {
+    const msgs = [
+      ...Array.from({ length: 6 }, (_, i) => textMsg(`wamid.s${i}`, STRANGER, 'oi')),
+      { id: 'wamid.owner', from: OWNER, type: 'image', image: { id: 'i' } },
+    ];
     const res = await POST(postJson(payload(msgs)));
     expect(res.status).toBe(200);
-    expect(mockClaim).toHaveBeenCalledTimes(5);
+    expect(mockClaim.mock.calls.map((c) => c[0])).toEqual(['wamid.owner']);
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockSend.mock.calls[0][0]).toBe(OWNER);
+  });
+
+  it('mesmo id duas vezes no mesmo payload envia uma rodada só', async () => {
+    mockClaim.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const res = await POST(postJson(payload([
+      textMsg('wamid.1', OWNER, '42g 3h20'),
+      textMsg('wamid.1', OWNER, '42g 3h20'),
+    ])));
+    expect(res.status).toBe(200);
+    expect(mockClaim).toHaveBeenCalledTimes(2);
     expect(mockSend).toHaveBeenCalledTimes(5);
+  });
+
+  it('erro no rate limit marca só aquela mensagem como falha, continua as outras e devolve 500', async () => {
+    mockRateLimit
+      .mockRejectedValueOnce(new Error('rate limit down 5547999999999'))
+      .mockResolvedValue({ success: true, remaining: 100, resetAt: Date.now() + 1000 });
+    const res = await POST(postJson(payload([
+      textMsg('wamid.1', OWNER, '42g 3h20'),
+      { id: 'wamid.2', from: OWNER, type: 'image', image: { id: 'i' } },
+    ])));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Erro interno' });
+    expect(mockClaim.mock.calls.map((c) => c[0])).toEqual(['wamid.2']);
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockRelease).not.toHaveBeenCalled();
+    expect(loggedText()).not.toContain(OWNER);
+  });
+
+  it('remetente BR sem o 9 extra casa com a dona e a resposta vai para o número configurado', async () => {
+    const res = await POST(postJson(payload([
+      { id: 'wamid.1', from: '554799999999', type: 'image', image: { id: 'i' } },
+    ])));
+    expect(res.status).toBe(200);
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockSend.mock.calls[0][0]).toBe(OWNER);
+  });
+
+  it('remetente BR com outro dígito no lugar do 9 é descartado', async () => {
+    const res = await POST(postJson(payload([
+      { id: 'wamid.1', from: '554789999999', type: 'image', image: { id: 'i' } },
+    ])));
+    expect(res.status).toBe(200);
+    expectNothingProcessed();
   });
 });

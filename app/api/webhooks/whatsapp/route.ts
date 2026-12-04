@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   extractMessages,
+  isSameOwnerNumber,
   normalizeNumber,
   sendWhatsAppText,
   verifyHandshake,
@@ -15,7 +16,6 @@ import { structuredLog } from '@/lib/observability';
 export const runtime = 'nodejs';
 
 const MAX_BODY_BYTES = 256 * 1024;
-const MAX_MESSAGES_PER_PAYLOAD = 5;
 const RATE_LIMIT = { maxRequests: 120, windowMs: 3600_000 };
 
 export async function GET(request: Request) {
@@ -32,7 +32,13 @@ export async function GET(request: Request) {
 type Outcome = 'sent' | 'skipped' | 'failed';
 
 async function processOwnerMessage(request: Request, message: IncomingMessage, owner: string): Promise<Outcome> {
-  const limit = await durableRateLimit(request, 'whatsapp-owner', RATE_LIMIT);
+  let limit: { success: boolean };
+  try {
+    limit = await durableRateLimit(request, 'whatsapp-owner', RATE_LIMIT);
+  } catch (error) {
+    structuredLog('error', 'whatsapp.webhook_rate_limit_failed', { reason: error instanceof Error ? error.name : 'unknown' });
+    return 'failed';
+  }
   if (!limit.success) {
     structuredLog('warn', 'whatsapp.webhook_rate_limited');
     return 'skipped';
@@ -108,16 +114,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'JSON inválido' }, { status: 400 });
   }
 
-  // (5) Mensagens (no máximo 5 por payload).
-  const messages = extractMessages(payload).slice(0, MAX_MESSAGES_PER_PAYLOAD);
+  // (5) Mensagens.
+  const messages = extractMessages(payload);
 
-  // (6) Somente a dona. Variável ausente ou sem dígitos descarta tudo.
+  // (6) Somente a dona. Variável ausente ou sem dígitos descarta tudo
+  // (isSameOwnerNumber nunca casa número vazio; tolera o 9 extra de celular BR).
   const owner = normalizeNumber(process.env.WHATSAPP_OWNER_NUMBER ?? '');
   let ignored = 0;
   let failed = false;
 
   for (const message of messages) {
-    if (!owner || normalizeNumber(message.from) !== owner) {
+    if (!owner || !isSameOwnerNumber(owner, message.from)) {
       ignored += 1;
       continue;
     }
