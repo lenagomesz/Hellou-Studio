@@ -127,3 +127,20 @@ SELECT * FROM products WHERE type = 'digital' ORDER BY created_at DESC LIMIT 1;
 
 Você verá os dados do seu novo produto!
 
+
+---
+
+## **🧾 Histórico do Orçamento Rápido (executar uma vez)**
+
+A página **Orçamento rápido** (`/dashboard/orcamento`) guarda um histórico dos orçamentos calculados. Para isso, execute **uma única vez** o arquivo abaixo no **SQL Editor** do Supabase (mesmos passos 1 a 5 acima):
+
+```
+supabase/migrations/20261204_quote_history.sql
+```
+
+O que ele cria:
+- 📋 **Tabela `quote_history`:** histórico dos orçamentos rápidos (trecho da mensagem, peso, tempo, quantidade, custo e preços sugeridos)
+- 🗓️ **Guardado por 30 dias:** orçamentos mais antigos são apagados automaticamente pela limpeza do sistema
+- 🔒 **RLS ligado:** ninguém acessa a tabela direto pelo navegador, só o servidor
+
+> 💡 Se você ainda não executou o script, a página de orçamento rápido **continua funcionando normalmente**, só que o histórico **não é salvo**.
