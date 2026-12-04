@@ -1,6 +1,6 @@
 # Agentes Hellou Studio: orçamento no WhatsApp, fotos padronizadas e segurança
 
-Data: 2026-12-04 · Status: **aguardando aprovação da Helena**
+Data: 2026-12-04 · Status: **decisões da Helena incorporadas (2026-12-04)**
 
 ## 1. Por que isso existe
 
@@ -75,7 +75,7 @@ Os parâmetros ficam em configuração e não no código.
 `makerworld.com`, com limite de tempo/tamanho, contra SSRF). Se falhar, responde pedindo `peso + tempo` do fatiador.
 Leitura da página é "melhor esforço": precisa ser testada com páginas reais antes de prometer.
 
-**Saída:** 2 faixas de preço (padrão: markup 2,5× e 3,0×), prazo padrão do site (`DEFAULT_PRODUCTION_LEAD_TIME`),
+**Saída:** as 4 opções de preço da calculadora (markup 2,0 / 2,5 / 3,0 / 3,5), prazo padrão do site (`DEFAULT_PRODUCTION_LEAD_TIME`),
 e um texto de resposta ao cliente pronto para copiar, mais o **lembrete de licença comercial** quando houver link.
 
 **IA:** o preço é sempre calculado por código. O Gemini (cota diária pequena e compartilhada) é opcional e só
@@ -98,7 +98,7 @@ Dados do cliente encaminhados são minimizados e apagados após 30 dias (ajustá
 ## 7. Fotos
 
 **Padrão visual:** um único rosa de marca, definido em configuração. Medição das 9 fotos da coleção Bubble:
-tons de `#f6bfd2` a `#fbadd0`, com degradês de até 15/255 entre cantos. Proposta de padrão: **`#FBAECD`** (mediana). *(a confirmar)*
+tons de `#f6bfd2` a `#fbadd0`, com degradês de até 15/255 entre cantos. Padrão adotado: **`#FBAECD`** (mediana), configurável; ver §10.
 
 **Estúdio padronizador** (dashboard, roda no navegador da Helena, sem custo de servidor):
 1. Helena envia uma foto real (celular).
@@ -115,8 +115,7 @@ nada é trocado sem aprovação, e a versão anterior fica como backup.
 - roteiro curto de fotografia com celular (frente, 45°, detalhe/uso; luz de janela; fundo liso);
 - upload no celular que já cai no padronizador.
 
-**Geração de ângulos por IA** (`/dashboard/product-photos`): permanece disponível, mas deixa de ser o caminho recomendado
-e sai da fila de pendências. *(decisão da Helena, ver §10)*
+**Geração de ângulos por IA** (`/dashboard/product-photos`): permanece como está (decisão da Helena, §10).
 
 **Recorte de fundo, escolha técnica (do construtor):** modelo com **licença comercial permissiva** (por exemplo
 U²-Net/MODNet sob Apache-2.0), rodando no navegador. **Não** usar modelos com licença não comercial nem bibliotecas
@@ -142,13 +141,22 @@ AGPL sem avaliação. A licença exata é verificada antes de adotar.
 
 Cada entrega vem com testes, passa em `npm run quality`, e **nada é publicado em produção sem a Helena fazer o merge**.
 
-## 10. Decisões que dependem da Helena
+## 10. Decisões da Helena (resolvidas)
 
-1. **Markup padrão** dos orçamentos (a calculadora oferece 2,0 a 3,5×). Padrão proposto: mostrar 2,5× e 3,0×.
-2. **Número dedicado** para o bot: um chip ou número que **nunca teve WhatsApp** (ou que ela aceite migrar).
-   Ela cria o app na Meta; o código é meu.
-3. **Rosa da marca** (`#FBAECD` proposto).
-4. **Gerador de ângulos por IA:** manter escondido por padrão, como proposto?
+1. **Markup:** mostrar as quatro opções da calculadora (2,0× / 2,5× / 3,0× / 3,5×) em cada orçamento; ela escolhe.
+2. **Número do bot:** ela só tem o **número da loja** (o mesmo que aparece no site, configurado em
+   `Configurações → Loja`). Não tem número novo. Caminho: **coexistência** da Meta, em que o número
+   continua no app WhatsApp Business e passa a aceitar também a Cloud API. Condições a confirmar antes de ligar:
+   - a loja usa o app **WhatsApp Business** nesse número (versão 2.24.17 ou superior);
+   - o cadastro de coexistência não afeta o **Canal** (verificar na documentação da Meta);
+   - mensagens enviadas pela API seguem a tabela de preços da Meta (as do app continuam gratuitas).
+   Como todas as mensagens de clientes para esse número passam a chegar ao webhook, o sistema **só processa as
+   mensagens vindas do WhatsApp pessoal da Helena** e **descarta sem gravar** qualquer outra.
+3. **Rosa da marca:** a Helena delegou. Padrão = o rosa já presente nas capas do catálogo (`#FBAECD`), em uma
+   única configuração. Antes de aplicar em todos os produtos, mostrar prévia lado a lado para ela aprovar.
+   (Cores de interface do site: `--store-primary #ec4899`, `--store-secondary #f97316`.)
+3b. **Gerador de ângulos por IA:** **permanece como está** (sem esconder). A recomendação de usar fotos reais continua,
+   mas o recurso não é alterado.
 
 ## 11. Riscos conhecidos
 
