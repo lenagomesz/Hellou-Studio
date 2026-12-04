@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { requireAdmin } from '@/lib/api';
 import { finishCronRun, startCronRun } from '@/lib/observability';
+import { purgeOldQuotes } from '@/lib/quote-history';
 
 export async function POST(request: Request) {
   const isCron = Boolean(process.env.CRON_SECRET)
@@ -144,6 +145,13 @@ export async function POST(request: Request) {
         }
       }
     }
+  }
+
+  // 5. Retenção do histórico de orçamentos rápidos (nunca interrompe os lembretes)
+  try {
+    await purgeOldQuotes(now);
+  } catch (error) {
+    console.error('[admin-reminders] falha ao limpar histórico de orçamentos:', error instanceof Error ? error.message : 'erro desconhecido');
   }
 
   await finishCronRun(cronRun, { status: 'success', processedCount: createdCount });
