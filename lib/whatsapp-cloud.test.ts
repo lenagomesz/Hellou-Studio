@@ -32,6 +32,20 @@ describe('verifyMetaSignature', () => {
   });
 });
 
+describe('verifyMetaSignature hardening', () => {
+  const body = '{"a":1}';
+  it('rejects an empty secret even with a signature over the empty key', () => {
+    expect(verifyMetaSignature(body, sign(body, ''), '')).toBe(false);
+  });
+  it('rejects uppercase-hex signatures', () => {
+    const h = 'sha256=' + sign(body).slice('sha256='.length).toUpperCase();
+    expect(verifyMetaSignature(body, h, SECRET)).toBe(false);
+  });
+  it('rejects same-length non-hex signatures', () => {
+    expect(verifyMetaSignature(body, 'sha256=' + 'z'.repeat(64), SECRET)).toBe(false);
+  });
+});
+
 describe('verifyHandshake', () => {
   const p = (o: Record<string, string>) => new URLSearchParams(o);
   it('returns the challenge with right token', () => {
@@ -75,6 +89,10 @@ describe('extractMessages', () => {
     expect(extractMessages(payload)).toEqual([
       { id: 'wamid.2', from: '5547999999999', type: 'image', text: null },
     ]);
+  });
+  it('gives null text when text.body is not a string', () => {
+    const payload = wrap({ messages: [{ id: 'w', from: '1', type: 'text', text: { body: 5 } }] });
+    expect(extractMessages(payload)).toEqual([{ id: 'w', from: '1', type: 'text', text: null }]);
   });
   it('returns [] for unexpected shapes', () => {
     expect(extractMessages(null)).toEqual([]);
@@ -127,6 +145,23 @@ describe('sendWhatsAppText', () => {
     expect(err.message).not.toContain(TOKEN);
     expect(err.message).not.toContain(TO);
     expect(err.message).not.toContain('segredo');
+  });
+
+  it('throws a generic error when fetch rejects', async () => {
+    fetchMock.mockRejectedValue(new Error(`boom ${TOKEN} ${TO} segredo`));
+    const err = (await sendWhatsAppText(TO, 'segredo').then(
+      () => null,
+      (e: unknown) => e,
+    )) as Error;
+    expect(err).toBeInstanceOf(Error);
+    for (const s of [TOKEN, TO, 'segredo']) expect(err.message).not.toContain(s);
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('throws when phone number id is missing', async () => {
+    vi.stubEnv('WHATSAPP_PHONE_NUMBER_ID', '');
+    await expect(sendWhatsAppText(TO, 'x')).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('throws when env vars are missing', async () => {
