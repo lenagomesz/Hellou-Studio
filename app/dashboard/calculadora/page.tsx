@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { Calculator, Package, Printer, DollarSign, Info, RotateCcw } from 'lucide-react';
 import { CatalogAssistant } from '@/components/admin/CatalogAssistant';
 import { MarketAnalysis } from '@/components/admin/MarketAnalysis';
+import { calculateQuote } from '@/lib/quote-pricing';
 
 function formatPrice(value: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
@@ -76,46 +77,30 @@ export default function CalculadoraPage() {
     setPrecoSimulado('');
   }
 
-  function arredondarPreco(valor: number): number {
-    if (valor <= 10) return Math.ceil(valor);
-    if (valor <= 30) return Math.ceil(valor * 2) / 2;
-    if (valor <= 100) return Math.round(valor);
-    return Math.ceil(valor / 5) * 5;
-  }
-
   const resultado = useMemo(() => {
-    const peso = Number(form.pesoGramas) || 0;
-    const precoKg = Number(form.precoKg) || 0;
-    const horas = (Number(form.tempoHoras) || 0) + (Number(form.tempoMinutos) || 0) / 60;
-    const potencia = Number(form.potenciaWatts) || 0;
-    const custoKwh = Number(form.custoKwh) || 0;
-    const desgasteHora = Number(form.custoDesgasteHora) || 0;
-    const preparoHoras = (Number(form.tempoPreparoMinutos) || 0) / 60;
-    const valorHora = Number(form.valorHoraMaoDeObra) || 0;
-    const percFalha = Number(form.custosFalha) || 0;
-
-    if (peso === 0 && horas === 0) return null;
-
-    const custoFilamento = (peso / 1000) * precoKg;
-    const custoEnergia = (potencia / 1000) * horas * custoKwh;
-    const custoDesgaste = desgasteHora * horas;
-    const custoMaoDeObra = preparoHoras * valorHora;
-
-    const custoBase = custoFilamento + custoEnergia + custoDesgaste + custoMaoDeObra;
-    const custoTotal = custoBase * (1 + percFalha / 100);
-
-    const sugestoes = [2.0, 2.5, 3.0, 3.5].map(m => ({
-      markup: m,
-      preco: arredondarPreco(Math.max(custoTotal * m, 15)),
-    }));
+    const quote = calculateQuote({
+      weightGrams: Number(form.pesoGramas) || 0,
+      hours: Number(form.tempoHoras) || 0,
+      minutes: Number(form.tempoMinutos) || 0,
+      overrides: {
+        filamentPricePerKg: Number(form.precoKg) || 0,
+        powerWatts: Number(form.potenciaWatts) || 0,
+        kwhCost: Number(form.custoKwh) || 0,
+        wearPerHour: Number(form.custoDesgasteHora) || 0,
+        prepMinutes: Number(form.tempoPreparoMinutos) || 0,
+        laborPerHour: Number(form.valorHoraMaoDeObra) || 0,
+        failurePercent: Number(form.custosFalha) || 0,
+      },
+    });
+    if (!quote) return null;
 
     return {
-      custoFilamento,
-      custoEnergia,
-      custoDesgaste,
-      custoMaoDeObra,
-      custoTotal,
-      sugestoes,
+      custoFilamento: quote.unitCost.filament,
+      custoEnergia: quote.unitCost.energy,
+      custoDesgaste: quote.unitCost.wear,
+      custoMaoDeObra: quote.unitCost.labor,
+      custoTotal: quote.unitCost.total,
+      sugestoes: quote.options.map((o) => ({ markup: o.markup, preco: o.unitPrice })),
     };
   }, [form]);
 
