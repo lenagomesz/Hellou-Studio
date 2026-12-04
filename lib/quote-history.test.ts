@@ -53,6 +53,20 @@ describe('quote-history', () => {
     });
   });
 
+  it('saveQuote arredonda minutes_total para inteiro com horas decimais', async () => {
+    mockInsert.mockResolvedValue({ error: null });
+    await saveQuote('u', '42g 1.33h', { ...outcome, input: { ...outcome.input, hours: 1.33, minutes: 0 } });
+    expect(mockInsert.mock.calls[0][0].minutes_total).toBe(80);
+  });
+
+  it('saveQuote não corta um emoji ao meio no limite de 500', async () => {
+    mockInsert.mockResolvedValue({ error: null });
+    await saveQuote('u', 'x'.repeat(499) + '😀'.repeat(10), outcome);
+    const excerpt: string = mockInsert.mock.calls[0][0].input_excerpt;
+    expect(excerpt).toBe('x'.repeat(499) + '😀');
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(excerpt)).toBe(false);
+  });
+
   it('saveQuote nunca lança e não loga a mensagem completa', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockInsert.mockRejectedValue(new Error('boom'));

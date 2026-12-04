@@ -13,9 +13,11 @@ export async function saveQuote(
   try {
     const { error } = await getSupabaseAdmin().from('quote_history').insert({
       created_by: userId,
-      input_excerpt: message.slice(0, EXCERPT_MAX_CHARS),
+      // corta por code point para não deixar meio emoji (surrogate solto)
+      input_excerpt: Array.from(message).slice(0, EXCERPT_MAX_CHARS).join(''),
       weight_grams: outcome.input.weightGrams,
-      minutes_total: outcome.input.hours * 60 + outcome.input.minutes,
+      // minutes_total é inteiro no banco; horas decimais (1.33h) geram frações
+      minutes_total: Math.round(outcome.input.hours * 60 + outcome.input.minutes),
       quantity: outcome.quote.quantity,
       unit_cost: outcome.quote.unitCost.total,
       options: outcome.quote.options,
