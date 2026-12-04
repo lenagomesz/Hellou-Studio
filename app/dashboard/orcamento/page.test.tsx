@@ -90,6 +90,25 @@ describe('orçamento rápido page', () => {
     expect(screen.getAllByTestId('total-price').map((el) => norm(el.textContent))).toContain('Total (3 un.): R$ 135,00');
   });
 
+  it('shows what the engine read above the options', async () => {
+    mockFetch(200, { ...okOutcome, input: { ...okOutcome.input, quantity: 3 } });
+    render(<QuickQuotePage />);
+    submit('42g 3h20 3 unidades');
+    expect(await screen.findByTestId('read-input')).toHaveTextContent('Li: 42 g · 3h20 · 3 unidades');
+  });
+
+  it.each([
+    [{ weightGrams: 42.5, hours: 1, minutes: 0, quantity: 1 }, 'Li: 42,5 g · 1h · 1 unidade'],
+    [{ weightGrams: 10, hours: 0, minutes: 45, quantity: 2 }, 'Li: 10 g · 45min · 2 unidades'],
+    [{ weightGrams: 10, hours: 2, minutes: 5, quantity: 1 }, 'Li: 10 g · 2h05 · 1 unidade'],
+    [{ weightGrams: 10, hours: 1.5, minutes: 0, quantity: 1 }, 'Li: 10 g · 1,5h · 1 unidade'],
+  ])('formats the read line for %j', async (input, line) => {
+    mockFetch(200, { ...okOutcome, input });
+    render(<QuickQuotePage />);
+    submit('x');
+    expect(await screen.findByTestId('read-input')).toHaveTextContent(line);
+  });
+
   it('shows help text and notes without prices when data is missing', async () => {
     mockFetch(200, needsData);
     render(<QuickQuotePage />);
@@ -106,7 +125,8 @@ describe('orçamento rápido page', () => {
     submit('42g 3h20');
     await screen.findByText('2,5×');
     expect(container.querySelector('details')).not.toBeNull();
-    expect(screen.getByText(/Custo de produção/)).toBeInTheDocument();
+    expect(screen.getByText('Custos (uso interno)')).toBeInTheDocument();
+    expect(screen.queryByText(/só para você/)).not.toBeInTheDocument();
   });
 
   it.each([[429, 'Muitas tentativas. Aguarde um pouco.'], [500, 'Erro interno ao calcular.']])('shows the error message for status %s', async (status, error) => {
