@@ -24,7 +24,7 @@ type OperationalError = {
 };
 
 const SERVICE_LABELS: Record<string, string> = {
-  database: 'Banco de dados', resend: 'Resend e webhook', sentry: 'Sentry', mercado_pago: 'Mercado Pago', crons: 'Rotinas automáticas',
+  database: 'Banco de dados', resend: 'Resend e webhook', sentry: 'Sentry', mercado_pago: 'Mercado Pago', whatsapp: 'Bot do WhatsApp', crons: 'Rotinas automáticas',
 };
 const STATUS_LABELS: Record<string, string> = { healthy: 'Saudável', degraded: 'Atenção', down: 'Indisponível', unknown: 'Desconhecido' };
 const SERVICE_ICONS = { database: Database, crons: Clock3, resend: Mail, sentry: Bug, mercado_pago: CreditCard } as const;

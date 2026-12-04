@@ -19,6 +19,19 @@ describe('service health', () => {
     });
   });
 
+  it('reports the WhatsApp bot as not configured until all five variables exist, without exposing values', () => {
+    const names = ['WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_OWNER_NUMBER'];
+    const find = (env: Record<string, string>) => getIntegrationHealth(env).find((service) => service.service === 'whatsapp');
+    const none = find({});
+    expect(none).toMatchObject({ configured: false, status: 'degraded', missing: names });
+    const partial = find({ WHATSAPP_APP_SECRET: 'fake-secret-value', WHATSAPP_OWNER_NUMBER: '5500000000000' });
+    expect(partial?.configured).toBe(false);
+    expect(partial?.missing).toEqual(['WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID']);
+    expect(JSON.stringify(partial)).not.toContain('fake-secret-value');
+    const all = find(Object.fromEntries(names.map((name) => [name, 'x'])));
+    expect(all).toMatchObject({ configured: true, status: 'healthy', missing: [] });
+  });
+
   it('identifies routines that have never executed', () => {
     const health = getCronHealth({ runs: [], hasSecret: true, now: Date.parse('2026-07-14T12:00:00Z') });
     expect(health.status).toBe('degraded');

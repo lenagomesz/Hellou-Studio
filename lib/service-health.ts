@@ -1,7 +1,7 @@
 export type ServiceHealthStatus = 'healthy' | 'degraded' | 'down' | 'unknown';
 
 export type IntegrationHealth = {
-  service: 'resend' | 'sentry' | 'mercado_pago';
+  service: 'resend' | 'sentry' | 'mercado_pago' | 'whatsapp';
   status: ServiceHealthStatus;
   configured: boolean;
   summary: string;
@@ -24,6 +24,14 @@ export function getIntegrationHealth(env: Readonly<Record<string, string | undef
     !env.NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY && 'NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY',
     !env.MERCADO_PAGO_WEBHOOK_SECRET && 'MERCADO_PAGO_WEBHOOK_SECRET',
   ].filter((value): value is string => Boolean(value));
+
+  const whatsappMissing = [
+    'WHATSAPP_APP_SECRET',
+    'WHATSAPP_VERIFY_TOKEN',
+    'WHATSAPP_ACCESS_TOKEN',
+    'WHATSAPP_PHONE_NUMBER_ID',
+    'WHATSAPP_OWNER_NUMBER',
+  ].filter((name) => !env[name]);
 
   return [
     {
@@ -57,6 +65,16 @@ export function getIntegrationHealth(env: Readonly<Record<string, string | undef
           : 'O pagamento está disponível, mas a configuração está incompleta.',
       action: mercadoPagoMissing.length ? `Configure ${mercadoPagoMissing.join(', ')} na Vercel.` : undefined,
       missing: mercadoPagoMissing,
+    },
+    {
+      service: 'whatsapp',
+      configured: whatsappMissing.length === 0,
+      status: whatsappMissing.length === 0 ? 'healthy' : 'degraded',
+      summary: whatsappMissing.length === 0
+        ? 'Bot de orçamento no WhatsApp configurado.'
+        : 'O bot de orçamento no WhatsApp ainda não está configurado.',
+      action: whatsappMissing.length ? `Configure ${whatsappMissing.join(', ')} na Vercel.` : undefined,
+      missing: whatsappMissing,
     },
   ];
 }
