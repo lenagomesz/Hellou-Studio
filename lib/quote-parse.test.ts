@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { parseQuoteMessage } from "./quote-parse";
+
+describe("parseQuoteMessage", () => {
+  it.each([
+    ["42g 3h20", 42, 3, 20],
+    ["42 g, 3 h 20 min", 42, 3, 20],
+    ["42,5g e 3h", 42.5, 3, 0],
+    ["1,2kg", 1200, null, null],
+    ["45min", null, 0, 45],
+    ["2 horas e 30 minutos", null, 2, 30],
+  ])("reads weight and time from %j", (text, weight, hours, minutes) => {
+    const r = parseQuoteMessage(text);
+    expect(r.weightGrams).toBe(weight);
+    expect(r.hours).toBe(hours);
+    expect(r.minutes).toBe(minutes);
+  });
+
+  it("ignores false positives", () => {
+    const r = parseQuoteMessage("preciso em 3 dias, 20 cm de altura, 10 peças");
+    expect(r.weightGrams).toBeNull();
+    expect(r.hours).toBeNull();
+    expect(r.minutes).toBeNull();
+    expect(r.quantity).toBe(10);
+  });
+
+  it("does not match words that merely start with a unit letter", () => {
+    expect(parseQuoteMessage("5 gatos").weightGrams).toBeNull();
+    expect(parseQuoteMessage("10 pecas").weightGrams).toBeNull();
+    expect(parseQuoteMessage("10 pecas").quantity).toBe(10);
+    expect(parseQuoteMessage("3 horas").hours).toBe(3);
+  });
+
+  it.each([
+    ["quero 5 unidades", 5],
+    ["5x", 5],
+    ["sem indicação", 1],
+    ["0 unidades", 1],
+    ["5000 unidades", 1000],
+  ])("reads quantity from %j", (text, quantity) => {
+    expect(parseQuoteMessage(text).quantity).toBe(quantity);
+  });
+
+  it("collects links in order", () => {
+    const r = parseQuoteMessage(
+      "olha https://makerworld.com/pt/models/123 e http://x.com/a",
+    );
+    expect(r.links).toEqual([
+      "https://makerworld.com/pt/models/123",
+      "http://x.com/a",
+    ]);
+    expect(parseQuoteMessage("sem link").links).toEqual([]);
+  });
+
+  it("does not read numbers inside links as measures", () => {
+    const r = parseQuoteMessage("https://makerworld.com/pt/models/123g");
+    expect(r.weightGrams).toBeNull();
+    expect(r.links).toEqual(["https://makerworld.com/pt/models/123g"]);
+  });
+
+  it("handles empty text", () => {
+    expect(parseQuoteMessage("")).toEqual({
+      weightGrams: null,
+      hours: null,
+      minutes: null,
+      quantity: 1,
+      links: [],
+    });
+  });
+});
