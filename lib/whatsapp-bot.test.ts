@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOwnerReplies } from "./whatsapp-bot";
+import { buildOwnerReplies, clip } from "./whatsapp-bot";
 
 describe("buildOwnerReplies", () => {
   it("returns a summary plus four ready replies for a complete message", () => {
@@ -27,9 +27,25 @@ describe("buildOwnerReplies", () => {
     expect(out[0]).toMatch(/licença/i);
   });
 
-  it("never exceeds 4000 characters", () => {
-    for (const out of [buildOwnerReplies("42g 3h20 " + "x".repeat(9000)), buildOwnerReplies("x".repeat(9000))]) {
-      for (const m of out) expect(m.length).toBeLessThanOrEqual(4000);
+  it("adds the license note to the help text when there is a link without data", () => {
+    const out = buildOwnerReplies("https://www.thingiverse.com/thing:1");
+    expect(out).toHaveLength(1);
+    expect(out[0]).toContain("42g 3h20");
+    expect(out[0]).toMatch(/licença/i);
+  });
+
+  it("clip cuts to 4000 without leaving a lone surrogate", () => {
+    const text = "a".repeat(3999) + "😀" + "b".repeat(100);
+    const out = clip(text);
+    expect(out.length).toBeLessThanOrEqual(4000);
+    const last = out.charCodeAt(out.length - 1);
+    expect(last >= 0xd800 && last <= 0xdbff).toBe(false);
+    expect(clip("short")).toBe("short");
+  });
+
+  it("keeps owner messages within 4000 characters", () => {
+    for (const m of [...buildOwnerReplies("42g 3h20"), ...buildOwnerReplies("x"), ...buildOwnerReplies(null)]) {
+      expect(m.length).toBeLessThanOrEqual(4000);
     }
   });
 });

@@ -10,7 +10,13 @@ const markupLabel = (markup: number) => `${new Intl.NumberFormat("pt-BR").format
 const MEDIA_MESSAGE =
   "Não consigo ler imagem, áudio ou arquivo. Encaminhe o texto do cliente (com peso e tempo do fatiador, ex.: 42g 3h20).";
 
-const clip = (text: string) => (text.length > MAX_LENGTH ? text.slice(0, MAX_LENGTH) : text);
+/** Corta para o limite sem deixar um surrogate alto solto no fim. */
+export function clip(text: string): string {
+  if (text.length <= MAX_LENGTH) return text;
+  const cut = text.slice(0, MAX_LENGTH);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}
 
 export function buildOwnerReplies(text: string | null): string[] {
   if (text === null) return [MEDIA_MESSAGE];
@@ -30,5 +36,6 @@ export function buildOwnerReplies(text: string | null): string[] {
     ...outcome.notes,
   ].join("\n");
 
-  return [summary, ...outcome.replies.map((r) => r.text)].map(clip);
+  // As respostas ao cliente nunca são cortadas: uma resposta truncada não pode sair em silêncio.
+  return [clip(summary), ...outcome.replies.map((r) => r.text)];
 }
