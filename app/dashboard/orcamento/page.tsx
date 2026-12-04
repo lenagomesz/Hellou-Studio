@@ -3,25 +3,12 @@
 import { useState } from 'react';
 import { AlertTriangle, Check, Copy, Loader2, ReceiptText } from 'lucide-react';
 import type { QuoteOutcome } from '@/lib/quote-engine';
+import { readLine } from '@/lib/quote-format';
 
 const MAX_MESSAGE_LENGTH = 4000;
 
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 const markupLabel = (markup: number) => `${new Intl.NumberFormat('pt-BR').format(markup)}×`;
-const num = (value: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value);
-
-/** Tempo como o dono escreve: 3h20, 1h, 45min. */
-function timeLabel(hours: number, minutes: number) {
-  if (hours === 0) return `${num(minutes)}min`;
-  if (minutes === 0) return `${num(hours)}h`;
-  return `${num(hours)}h${String(minutes).padStart(2, '0')}`;
-}
-
-/** Linha "Li: 42 g · 3h20 · 3 unidades" com o que o motor entendeu da mensagem. */
-function readLine(input: { weightGrams: number; hours: number; minutes: number; quantity: number }) {
-  const units = input.quantity === 1 ? '1 unidade' : `${input.quantity} unidades`;
-  return `Li: ${num(input.weightGrams)} g · ${timeLabel(input.hours, input.minutes)} · ${units}`;
-}
 
 export default function QuickQuotePage() {
   const [message, setMessage] = useState('');
