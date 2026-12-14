@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   // surface through the development overlay and terminal with this disabled.
   devIndicators: false,
   images: {
+    // The hosting image optimizer can return 402 when its quota is exhausted.
+    // Product images are already sized for the catalog and load directly.
+    unoptimized: true,
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },
       { protocol: 'https', hostname: '*.supabase.in' },
