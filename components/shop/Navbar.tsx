@@ -402,13 +402,8 @@ export function Navbar({ settings }: { settings: StoreSettings }) {
               Explorar
             </p>
 
-            <Link href="/products?tag=natal" scroll onClick={handleMobileNavigation} className={`flex min-h-11 items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition ${pathname === '/products' ? 'border-pink-100 bg-gradient-to-r from-pink-50 to-orange-50 text-pink-700 dark:border-pink-900 dark:from-pink-950/50 dark:to-orange-950/30 dark:text-pink-400' : 'border-transparent text-gray-700 hover:border-gray-100 hover:bg-orange-50/60 dark:text-gray-300 dark:hover:border-gray-800 dark:hover:bg-gray-800'}`}>
-              <span aria-hidden="true" className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-base">🎄</span>
-              Catálogo de Natal<span aria-hidden="true" className="ml-auto text-gray-400">→</span>
-            </Link>
-
             {[...navigationLinks].sort((first, second) => {
-              const priority: Record<string, number> = { '/products': 0, '/products?tag=natal': 1, '/request-print': 2 };
+              const priority: Record<string, number> = { '/products': 0, '/request-print': 1 };
               return (priority[first.href] ?? 10) - (priority[second.href] ?? 10);
             }).map((link) => {
               const active = isActive(link.href);

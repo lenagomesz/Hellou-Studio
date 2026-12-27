@@ -12,6 +12,7 @@ import { getCurrentUser } from '@/lib/api';
 import type { Product, ProductOption } from '@/types/database';
 import { absoluteUrl, plainText, productIdentifier, productImages, productPath, safeJsonLd } from '@/lib/seo';
 import { attachProductTags } from '@/lib/product-tags';
+import { withoutChristmasProducts } from '@/lib/seasonal-catalog';
 import { getStoreSettings } from '@/lib/store-settings';
 import { loadAvailableProductOptions, loadEffectiveCustomizationSections } from '@/lib/catalog-availability';
 import { CustomKitConfigurator, type KitSelectableProduct } from '@/components/shop/CustomKitConfigurator';
@@ -145,7 +146,7 @@ export default async function ProductDetailPage(
   }
 
   const [related, user] = await Promise.all([
-    getRelatedProducts(product.category, product.id, product.type).then(attachProductTags),
+    getRelatedProducts(product.category, product.id, product.type).then(attachProductTags).then(withoutChristmasProducts),
     getCurrentUser(),
   ]);
 
