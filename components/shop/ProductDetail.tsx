@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams, useRouter } from 'next/navigation';
+import { isChristmasTag } from '@/lib/seasonal-catalog';
 import type { Product, ProductOption } from '@/types/database';
 import { useCart } from '@/components/shop/CartContext';
 import { ImageGallery } from '@/components/shop/ImageGallery';
@@ -82,7 +83,7 @@ export function ProductDetail({
   const isOwnedDigital = product.type === 'digital' && Boolean(ownedOrderId);
   const ProductHeading = onAdded ? 'h2' : 'h1';
   const requiresReadyStock = product.fulfillment_mode === 'ready_stock';
-  const isChristmasProduct = product.tags?.some((tag) => tag.name.trim().toLocaleLowerCase('pt-BR') === 'natal') ?? false;
+  const isChristmasProduct = product.tags?.some(isChristmasTag) ?? false;
   const approximateDimensions = isChristmasProduct && product.height_cm
     ? product.length_cm && product.width_cm
       ? `${formatMeasurement(product.length_cm)} × ${formatMeasurement(product.width_cm)} × ${formatMeasurement(product.height_cm)} cm (C × L × A)`
@@ -382,7 +383,7 @@ export function ProductDetail({
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${availability.className}`}>
             {availability.label}
           </span>
-          {product.tags?.map((tag) => (
+          {product.tags?.filter((tag) => !isChristmasTag(tag)).map((tag) => (
             <span key={tag.id} className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white" style={{ backgroundColor: tag.color }}>{tag.name}</span>
           ))}
         </div>

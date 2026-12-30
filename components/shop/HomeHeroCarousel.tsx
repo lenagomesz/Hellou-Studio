@@ -4,10 +4,11 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { isChristmasSlide } from '@/lib/seasonal-catalog';
 import type { StoreSettings } from '@/lib/store-settings-schema';
 
-export function HomeHeroCarousel({ settings, kitImages = {} }: { settings: StoreSettings; kitImages?: Record<string, string> }) {
-  const slides = settings.home.heroSlides.filter((slide) => slide.active);
+export function HomeHeroCarousel({ settings }: { settings: StoreSettings }) {
+  const slides = settings.home.heroSlides.filter((slide) => slide.active && !isChristmasSlide(slide));
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -69,7 +70,7 @@ export function HomeHeroCarousel({ settings, kitImages = {} }: { settings: Store
           style={{ transform: `translateX(-${active * 100}%)` }}
         >
           {slides.map((slide, index) => {
-            const displayImage = kitImages[slide.id] || slide.imageUrl;
+            const displayImage = slide.imageUrl;
             return (
             <article
               key={slide.id}
@@ -104,7 +105,7 @@ export function HomeHeroCarousel({ settings, kitImages = {} }: { settings: Store
                   <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Link>
                 </div>
-                {displayImage && <div className="hidden overflow-hidden rounded-[2rem] border-8 border-white/80 bg-pink-100 shadow-2xl md:block"><img src={displayImage} alt="Kits de Natal Hellou Studio" className="aspect-square h-full w-full object-cover" /></div>}
+                {displayImage && <div className="hidden overflow-hidden rounded-[2rem] border-8 border-white/80 bg-pink-100 shadow-2xl md:block"><img src={displayImage} alt={`${slide.accent} ${slide.title}`} className="aspect-square h-full w-full object-cover" /></div>}
               </div>
             </article>
           )})}

@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { ChristmasCatalog } from '@/components/shop/ChristmasCatalog';
 import type { Metadata } from 'next';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import { ProductCard } from '@/components/shop/ProductCard';
 import { getCatalogCategories } from '@/lib/catalog-categories';
 import type { Product } from '@/types/database';
 import { attachProductTags } from '@/lib/product-tags';
+import { withoutChristmasProducts } from '@/lib/seasonal-catalog';
 import { matchesCatalogSearch } from '@/lib/catalog-search';
 import { getStoreSettings } from '@/lib/store-settings';
 
@@ -70,7 +70,7 @@ async function getProductsRaw(filters: {
 
   const { data, error } = await query;
   console.log('[products/page] query result - count:', data?.length ?? 0, 'error:', error?.message ?? 'none');
-  const products = await attachProductTags((data ?? []) as Product[]);
+  const products = withoutChristmasProducts(await attachProductTags((data ?? []) as Product[]));
   return products.filter((product) => {
     if (filters.tag && !product.tags?.some((tag) => tag.name.trim().toLocaleLowerCase('pt-BR') === filters.tag?.trim().toLocaleLowerCase('pt-BR'))) return false;
     if (filters.maxPrice && (product.sale_price ?? product.base_price) > filters.maxPrice) return false;
@@ -126,9 +126,6 @@ export default async function ProductsCatalogPage(
   const categoryTabs = [{ slug: 'all', name: 'Todos' }, ...categories];
   const hasSpecialFilter = Boolean(tag || maxPrice || customizable);
   const isGroupedCatalog = !validCategory && !search?.trim() && !collection && !wholesale && !hasSpecialFilter;
-  const christmasProducts = isGroupedCatalog
-    ? sortCatalogProducts(products.filter((product) => product.tags?.some((tag) => tag.name.trim().toLocaleLowerCase('pt-BR') === 'natal')), sort)
-    : [];
   const recentProducts = isGroupedCatalog ? products.slice(0, 5) : [];
   const recentProductIds = new Set(recentProducts.map((product) => product.id));
   const groupedProducts = categories
@@ -164,7 +161,6 @@ export default async function ProductsCatalogPage(
         <div className="mb-6 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <Link href="/kits" className="shrink-0 rounded-full border border-pink-200 bg-pink-50 px-4 py-1.5 text-sm font-bold text-pink-700 transition hover:bg-pink-100 dark:border-pink-900 dark:bg-pink-950/30 dark:text-pink-300">Kits para combinar ↗</Link>
           {[
-            { label: '🎄 Natal', href: '/products?tag=natal', active: tag === 'natal' },
             { label: '🎁 Kits', href: '/kits', active: false },
             { label: 'Presentes até R$ 30', href: '/products?maxPrice=30', active: maxPrice === 30 },
             { label: 'Decoração', href: '/products?category=decoracao', active: validCategory === 'decoracao' },
@@ -224,13 +220,8 @@ export default async function ProductsCatalogPage(
               <><span className="text-5xl">✨🎨</span><h2 className="mt-4 text-xl font-bold text-gray-900 dark:text-white">Opa! Ainda não chegaram novidades...</h2><p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Estamos preparando peças incríveis pra você! 🚀<br />Volte em breve, novidades a caminho!</p></>
             )}
           </div>
-        ) : tag?.trim().toLocaleLowerCase('pt-BR') === 'natal' ? (
-          <ChristmasCatalog products={focusedProducts} categories={categories} />
         ) : isGroupedCatalog ? (
           <div className="space-y-12">
-            {christmasProducts.length > 0 && (
-              <ChristmasCatalog products={christmasProducts} categories={categories} />
-            )}
             {recentProducts.length > 0 && (
               <section aria-labelledby="recent-products-title">
                 <div className="mb-5 flex items-end justify-between gap-4 border-b border-pink-100 pb-3 dark:border-pink-900/50">

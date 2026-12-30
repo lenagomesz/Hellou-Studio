@@ -5,7 +5,6 @@ import { unstable_cache } from 'next/cache';
 import { getSupabaseAdmin, isSupabaseAdminConfigured, withTimeout } from '@/lib/supabase';
 import { FeaturedProductsClient } from '@/components/shop/FeaturedProducts';
 import { ProductCard } from '@/components/shop/ProductCard';
-import { ChristmasCatalog } from '@/components/shop/ChristmasCatalog';
 import { HomeHeroCarousel } from '@/components/shop/HomeHeroCarousel';
 import { ScrollReveal } from '@/components/ui/ScrollReveal';
 import { Marquee } from '@/components/ui/Marquee';
@@ -14,8 +13,12 @@ import { ProductCardSkeleton } from '@/components/ui/Skeleton';
 import { getCatalogCategories } from '@/lib/catalog-categories';
 import type { Product } from '@/types/database';
 import { attachProductTags } from '@/lib/product-tags';
-import { productIdentifier } from '@/lib/seo';
+import { withoutChristmasProducts } from '@/lib/seasonal-catalog';
 import { DEFAULT_PRODUCTION_LEAD_TIME } from '@/lib/production';
+import { ProductKits } from '@/components/shop/ProductKits';
+import { getKitCatalog } from '@/lib/kit-catalog';
+import { buildProductKits } from '@/lib/product-kits';
+import { getStoreSettings } from '@/lib/store-settings';
 import { GoogleReviews } from '@/components/shop/GoogleReviews';
 
 export const metadata: Metadata = {
@@ -72,7 +75,7 @@ const MARQUEE_ITEMS = [
 const GOOGLE_BUSINESS_URL = 'https://www.google.com/maps/place/Hellou+Studio/data=!4m2!3m1!1s0x0:0x28d2327a9693fef6';
 
 const getFeaturedProducts = unstable_cache(
-  async (type: 'physical' | 'digital' | 'christmas'): Promise<Product[]> => {
+  async (type: 'physical' | 'digital'): Promise<Product[]> => {
     if (!isSupabaseAdminConfigured()) return [];
 
     return withTimeout(
@@ -84,63 +87,24 @@ const getFeaturedProducts = unstable_cache(
           .select('*, product_options(price_modifier)')
           .eq('active', true);
 
-        if (type === 'physical' || type === 'christmas') {
+        if (type === 'physical') {
           query = query.or('type.eq.physical,type.is.null').neq('category', 'encomenda').not('name', 'ilike', 'Encomenda%');
         } else {
           query = query.eq('type', 'digital');
         }
 
         query = query.order('created_at', { ascending: false });
-        const { data, error } = await (type === 'christmas' ? query : query.limit(type === 'physical' ? 40 : 10));
+        const { data, error } = await (type === 'physical' ? query : query.limit(10));
 
         if (error) return [];
         const products = await attachProductTags((data ?? []) as Product[]);
-        const hasChristmasTag = (product: Product) => product.tags?.some((tag) => tag.name.trim().toLocaleLowerCase('pt-BR') === 'natal') ?? false;
-        if (type === 'christmas') return products.filter(hasChristmasTag);
-        if (type === 'physical') return products.filter((product) => !hasChristmasTag(product)).slice(0, 10);
-        return products;
+        return type === 'physical' ? withoutChristmasProducts(products).slice(0, 10) : products;
       })(),
     ).catch((err) => { console.error('[home/page] withTimeout catch:', err); return [] as Product[]; });
   },
-  ['featured-products-with-separated-christmas'],
+  ['featured-products-without-christmas'],
   { revalidate: 3600 },
 );
-
-async function ChristmasProducts() {
-  const [products, categories] = await Promise.all([getFeaturedProducts('christmas'), getCatalogCategories('physical')]);
-  if (products.length === 0) return null;
-  const kitSlugs = new Set(['monte-seu-kit-natalino', 'monte-seu-kit-religioso']);
-  const kits = products
-    .filter((product) => kitSlugs.has(product.slug ?? ''))
-    .sort((a, b) => (a.slug === 'monte-seu-kit-natalino' ? -1 : b.slug === 'monte-seu-kit-natalino' ? 1 : 0));
-  const catalogProducts = products.filter((product) => !kitSlugs.has(product.slug ?? ''));
-  return (
-    <div className="mx-auto max-w-[1400px] px-3 pt-12 sm:px-6">
-      {kits.length > 0 && (
-        <section className="mb-8 rounded-3xl bg-gradient-to-r from-pink-600 via-pink-500 to-orange-400 p-1 shadow-xl shadow-pink-500/20">
-          <div className="rounded-[22px] bg-white/95 p-4 sm:p-5 dark:bg-gray-950/95">
-            <p className="mb-4 text-center text-[11px] font-black uppercase tracking-[0.2em] text-pink-600 dark:text-pink-400">Kits de Natal</p>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {kits.map((kit) => {
-                const isReligious = kit.slug === 'monte-seu-kit-religioso';
-                const price = isReligious ? 45.9 : (kit.sale_price ?? kit.base_price);
-                return <article key={kit.id} className="flex flex-col gap-4 rounded-2xl border border-pink-100 bg-white p-3 sm:flex-row sm:items-center dark:border-gray-800 dark:bg-gray-900">
-                  {kit.image_url && <img src={kit.image_url} alt={kit.image_alt_texts?.[kit.image_url] || kit.name} className="h-40 w-full rounded-xl object-cover sm:h-40 sm:w-40" />}
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-xl font-black text-gray-900 dark:text-white">{kit.name}</h2>
-                    <p className="mt-1 text-sm leading-5 text-gray-600 dark:text-gray-300">{isReligious ? 'Escolha a bandeja e combine suas peças religiosas favoritas.' : 'Escolha a bandeja e monte seu kit natalino com até cinco peças.'}</p>
-                    <div className="mt-3 flex flex-wrap items-center gap-3"><strong className="text-lg text-pink-600 dark:text-pink-400">A partir de {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(price)}</strong><Link href={`/products/${productIdentifier(kit)}`} className="rounded-xl bg-gradient-to-r from-pink-500 to-orange-400 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:scale-[1.02]">Montar meu kit</Link></div>
-                  </div>
-                </article>;
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-      <ChristmasCatalog products={catalogProducts} categories={categories} />
-    </div>
-  );
-}
 
 async function FeaturedProducts() {
   const [physicalProducts, digitalProducts, physicalCategories, digitalCategories] = await Promise.all([
@@ -171,15 +135,14 @@ const getWholesaleProducts = unstable_cache(
         .eq('is_wholesale', true)
         .or('type.eq.physical,type.is.null')
         .neq('category', 'encomenda')
-        .order('created_at', { ascending: false })
-        .limit(4);
+        .order('created_at', { ascending: false });
       if (error) return [];
-      return attachProductTags((data ?? []) as Product[]);
+      return withoutChristmasProducts(await attachProductTags((data ?? []) as Product[])).slice(0, 4);
     } catch {
       return [];
     }
   },
-  ['wholesale-products-home'],
+  ['wholesale-products-home-without-christmas'],
   { revalidate: 3600 },
 );
 
@@ -215,6 +178,12 @@ async function WholesaleProducts() {
   );
 }
 
+async function HomeKits({ threshold }: { threshold: number }) {
+  const [products, settings] = await Promise.all([getKitCatalog(), getStoreSettings()]);
+  const kits = buildProductKits(products, settings.kits);
+  return <div className="bg-[#fffaf7] dark:bg-gray-950"><div className="mx-auto max-w-6xl px-4 sm:px-6"><ProductKits kits={kits} threshold={threshold} preview /></div></div>;
+}
+
 function FeaturedSkeleton() {
   return (
     <section className="bg-white py-12 shadow-[0_-1px_0_0_rgba(251,191,36,0.1),0_1px_0_0_rgba(251,191,36,0.1)] sm:bg-white/80 sm:py-20 sm:backdrop-blur-sm dark:bg-gray-950 sm:dark:bg-gray-950/80">
@@ -231,19 +200,11 @@ function FeaturedSkeleton() {
 }
 
 export default async function HomePage() {
-  const { getStoreSettings } = await import('@/lib/store-settings');
-  const kitCoverPromise = isSupabaseAdminConfigured()
-    ? getSupabaseAdmin().from('products').select('slug,image_url').in('slug', ['monte-seu-kit-natalino', 'monte-seu-kit-religioso']).eq('active', true)
-    : Promise.resolve({ data: [] as Array<{ slug: string | null; image_url: string | null }> });
-  const [storeSettings, kitCoverResult] = await Promise.all([
-    getStoreSettings(),
-    kitCoverPromise,
-  ]);
-  const kitImages = Object.fromEntries((kitCoverResult.data ?? []).flatMap((product) => product.slug && product.image_url ? [[product.slug, product.image_url]] : []));
+  const storeSettings = await getStoreSettings();
   const collections = (storeSettings.home.collections ?? []).filter((collection) => collection.active);
   return (
     <div className="overflow-x-hidden bg-white dark:bg-gray-950">
-      <HomeHeroCarousel settings={storeSettings} kitImages={kitImages} />
+      <HomeHeroCarousel settings={storeSettings} />
 
       <div className="border-y border-orange-200/40 dark:border-gray-800 bg-white dark:bg-gray-950">
         <Marquee items={MARQUEE_ITEMS.slice(0, 4)} speed={28} />
@@ -252,9 +213,6 @@ export default async function HomePage() {
       {/* =========================================== */}
       {/* FEATURED PRODUCTS */}
       {/* =========================================== */}
-      <Suspense fallback={null}>
-        <ChristmasProducts />
-      </Suspense>
       <Suspense fallback={<FeaturedSkeleton />}>
         <FeaturedProducts />
       </Suspense>
@@ -322,6 +280,10 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <Suspense fallback={null}>
+        <HomeKits threshold={storeSettings.commerce.freeShippingThreshold} />
+      </Suspense>
 
       <Suspense fallback={null}>
         <WholesaleProducts />
